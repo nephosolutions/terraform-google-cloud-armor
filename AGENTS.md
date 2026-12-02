@@ -4,25 +4,18 @@ This repository is a Terraform child module published to the HCP Terraform priva
 organization as `app.terraform.io/nephosolutions/<name>/<provider>`. It was generated from
 [terraform-module-template](https://github.com/nephosolutions/terraform-module-template).
 
-## Bootstrap checklist (new repository from the template)
-
-Work through this once, in the first pull request, then delete this section.
-
-1. The repository is named `terraform-<provider>-<name>` (the registry derives name and provider from it).
-2. `README.md`: replace `PROVIDER` and `NAME`, describe the module, and keep the
-   `# x-release-please-version` comment on the usage `version` line.
-3. `.github/CODEOWNERS`: set the owning team.
-4. `versions.tf`: add `required_providers` with lower bounds; `.tflint.hcl`: add the provider's ruleset, pinned.
-5. Releases: a new module starts at `0.1.0`. When migrating code that already has releases, set
-   `.release-please-manifest.json` to the last released version (e.g. `{".": "1.0.0"}`) and make sure that
-   tag exists. To force a version, add a `Release-As: x.y.z` footer to the squash-merge commit.
-6. Write the module (see the rules below), with `tests/*.tftest.hcl` for any logic.
-7. Run `pre-commit run --all-files` and commit the regenerated README section.
-
 ## Rules
 
-- Files: `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, plus one file per concern as it grows. The
-  Apache-2.0 header lives in `main.tf` only; terraform-docs puts it into the README.
+- Files: `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, plus one file per concern as it grows.
+- Headers (REUSE): unlike the template, every `.tf` and `.tftest.hcl` file starts with the two SPDX lines
+  (`SPDX-FileCopyrightText: <year> NephoSolutions srl`, `SPDX-License-Identifier: Apache-2.0`); in `main.tf` they open
+  the `/** … */` block that terraform-docs renders as the README header. Files derived from
+  GoogleCloudPlatform/terraform-google-cloud-armor keep Google's notice unchanged below ours, plus a "Modified by
+  NephoSolutions" line. In `main.tf`, Google's notice is a second comment block below ours: terraform-docs reads
+  only the first one, so the README header carries no Google notice. Files without a comment header go into
+  `REUSE.toml`. `pre-commit run reuse --all-files` checks it.
+- Layout: `main.tf` holds the policy (the module's main resource) and the locals only it uses; `rules.tf` holds the
+  rule logic (normalization, generated expressions) and the rule resources. Submodules follow the same split.
 - No provider blocks; declare `configuration_aliases` if callers must pass aliased providers.
 - `versions.tf`: lower bounds with an optional upper cap (`">= 6.0"`, `">= 6.0, < 8"`), never `~>`. No
   `.terraform.lock.hcl` is committed.

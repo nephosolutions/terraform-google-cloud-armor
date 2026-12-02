@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 NephoSolutions srl
+# SPDX-License-Identifier: Apache-2.0
+
+version = 1
+
+# Files without a comment header of their own.
+[[annotations]]
+path = [
+  ".editorconfig",
+  ".github/**",
+  ".gitignore",
+  ".pre-commit-config.yaml",
+  ".release-please-manifest.json",
+  ".terraform-docs.yml",
+  ".tflint.hcl",
+  ".yamllint",
+  "AGENTS.md",
+  "CHANGELOG.md",
+  "CLAUDE.md",
+  "README.md",
+  "release-please-config.json",
+]
+SPDX-FileCopyrightText = "2026 NephoSolutions srl"
+SPDX-License-Identifier = "Apache-2.0"
