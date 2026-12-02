@@ -1,0 +1,31 @@
+---
+# Pull requests are squash-merged, so the PR title becomes the commit message that release-please reads.
+# Required check: "PR Title".
+#
+# `pull_request`, not `pull_request_target`: a release PR opened with the default GITHUB_TOKEN gets runs only for
+# `pull_request` workflows, once a maintainer clicks "Approve workflows to run"; `pull_request_target` never runs for
+# it, so the required check would be missing. The action only reads the title, which the read-only token of a fork's
+# pull request allows too.
+name: PR Title
+
+on:
+  pull_request:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-commit:
+    name: PR Title
+    runs-on: ubuntu-latest
+    steps:
+      # Reads only the PR title through the API; it never checks out the PR's code.
+      - name: Check the title follows Conventional Commits
+        uses: amannn/action-semantic-pull-request@2252a14e810aa9b85c2d560bd7070c802206ecf6 # v6.1.2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
