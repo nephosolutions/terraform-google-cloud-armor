@@ -107,12 +107,12 @@ variable "adaptive_protection_auto_deploy" {
         ? var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.target != null
         : var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.type == "GOOGLE_RECAPTCHA" && var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.target == null
       )) &&
-      !(var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key != null && length(var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key_configs) > 0) &&
+      !((var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key != null || var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key_name != null) && length(var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key_configs) > 0) &&
       (var.adaptive_protection_auto_deploy.action == "rate_based_ban") == (var.adaptive_protection_auto_deploy.rate_limit.ban_duration_sec != null) &&
       (var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_count == null) == (var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_interval_sec == null) &&
       (var.adaptive_protection_auto_deploy.action == "rate_based_ban" || var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_count == null)
     )
-    error_message = "adaptive_protection_auto_deploy.rate_limit: exceed_action must be deny(403|404|429|502) or redirect; exceed_redirect_options exactly when exceed_action is redirect, with type EXTERNAL_302 (with a target) or GOOGLE_RECAPTCHA (without one); enforce_on_key or enforce_on_key_configs, not both; ban_duration_sec exactly for rate_based_ban; ban_http_request_count and ban_http_request_interval_sec together and only for rate_based_ban."
+    error_message = "adaptive_protection_auto_deploy.rate_limit: exceed_action must be deny(403|404|429|502) or redirect; exceed_redirect_options exactly when exceed_action is redirect, with type EXTERNAL_302 (with a target) or GOOGLE_RECAPTCHA (without one); enforce_on_key and enforce_on_key_name, or enforce_on_key_configs, not both; ban_duration_sec exactly for rate_based_ban; ban_http_request_count and ban_http_request_interval_sec together and only for rate_based_ban."
   }
 }
 
@@ -255,7 +255,7 @@ variable "log_level" {
 }
 
 variable "name" {
-  description = "Name of the security policy."
+  description = "Name of the security policy. Changing it replaces the policy and all its rules; detach the policy from its backend services first (see \"Changing rules safely\" in the README)."
   type        = string
   nullable    = false
 }
@@ -422,11 +422,11 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if contains(["rate_based_ban", "throttle"], rule["action"]) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
+      if contains(["rate_based_ban", "throttle"], coalesce(rule["action"], "-")) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
     ]) == 0
     error_message = "A rule needs rate_limit exactly when its action is rate_based_ban or throttle, and redirect exactly when its action is redirect. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if contains(["rate_based_ban", "throttle"], rule["action"]) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
+      if contains(["rate_based_ban", "throttle"], coalesce(rule["action"], "-")) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
     ])}."
   }
 
@@ -475,11 +475,11 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule["rate_limit"] == null ? false : rule["rate_limit"]["enforce_on_key"] != null && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
+      if rule["rate_limit"] == null ? false : (rule["rate_limit"]["enforce_on_key"] != null || rule["rate_limit"]["enforce_on_key_name"] != null) && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
     ]) == 0
-    error_message = "rate_limit takes enforce_on_key or enforce_on_key_configs, not both. Rules: ${join(", ", [
+    error_message = "rate_limit takes enforce_on_key and enforce_on_key_name, or enforce_on_key_configs, not both. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule["rate_limit"] == null ? false : rule["rate_limit"]["enforce_on_key"] != null && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
+      if rule["rate_limit"] == null ? false : (rule["rate_limit"]["enforce_on_key"] != null || rule["rate_limit"]["enforce_on_key_name"] != null) && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
     ])}."
   }
 
@@ -508,14 +508,16 @@ variable "rules" {
       if rule["preconfigured_waf"] == null ? false : (
         rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
         floor(rule["preconfigured_waf"]["sensitivity"]) != rule["preconfigured_waf"]["sensitivity"] ||
+        (rule["preconfigured_waf"]["sensitivity"] == 0 && length(rule["preconfigured_waf"]["opt_in_rule_ids"]) == 0) ||
         (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ]) == 0
-    error_message = "preconfigured_waf.sensitivity must be a whole number between 0 and 4, and a rule takes opt_in_rule_ids or opt_out_rule_ids, not both. Rules: ${join(", ", [
+    error_message = "preconfigured_waf.sensitivity must be a whole number between 1 and 4 (0 enables no signatures; use opt_in_rule_ids instead), and a rule takes opt_in_rule_ids or opt_out_rule_ids, not both. Rules: ${join(", ", [
       for name, rule in var.rules : name
       if rule["preconfigured_waf"] == null ? false : (
         rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
         floor(rule["preconfigured_waf"]["sensitivity"]) != rule["preconfigured_waf"]["sensitivity"] ||
+        (rule["preconfigured_waf"]["sensitivity"] == 0 && length(rule["preconfigured_waf"]["opt_in_rule_ids"]) == 0) ||
         (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ])}."
@@ -545,7 +547,7 @@ variable "rules" {
 }
 
 variable "type" {
-  description = "Type of the security policy: CLOUD_ARMOR (backend services), CLOUD_ARMOR_EDGE (edge, e.g. Cloud CDN and Cloud Storage backends) or CLOUD_ARMOR_INTERNAL_SERVICE. Changing it replaces the policy."
+  description = "Type of the security policy: CLOUD_ARMOR (backend services), CLOUD_ARMOR_EDGE (edge, e.g. Cloud CDN and Cloud Storage backends) or CLOUD_ARMOR_INTERNAL_SERVICE. Changing it replaces the policy and all its rules; detach the policy from its backend services first (see \"Changing rules safely\" in the README)."
   type        = string
   default     = "CLOUD_ARMOR"
   nullable    = false

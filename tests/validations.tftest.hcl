@@ -386,3 +386,72 @@ run "auto_deploy_exceed_redirect_without_target" {
 
   expect_failures = [var.adaptive_protection_auto_deploy]
 }
+
+run "sensitivity_zero_without_opt_in" {
+  command = plan
+
+  variables {
+    rules = {
+      sqli = { priority = 100, action = "deny(403)", preconfigured_waf = { rule_set = "sqli-v33-stable", sensitivity = 0 } }
+    }
+  }
+
+  expect_failures = [var.rules]
+}
+
+run "enforce_on_key_name_and_configs" {
+  command = plan
+
+  variables {
+    rules = {
+      throttle = {
+        priority   = 100
+        action     = "throttle"
+        expression = "true"
+        rate_limit = {
+          exceed_action                        = "deny(429)"
+          rate_limit_http_request_count        = 100
+          rate_limit_http_request_interval_sec = 60
+          enforce_on_key_name                  = "x-api-key"
+          enforce_on_key_configs               = [{ enforce_on_key_type = "REGION_CODE" }]
+        }
+      }
+    }
+  }
+
+  expect_failures = [var.rules]
+}
+
+run "auto_deploy_enforce_on_key_name_and_configs" {
+  command = plan
+
+  variables {
+    layer_7_ddos_defense_enable = true
+    adaptive_protection_auto_deploy = {
+      enable   = true
+      priority = 100
+      action   = "throttle"
+      rate_limit = {
+        exceed_action                        = "deny(429)"
+        rate_limit_http_request_count        = 100
+        rate_limit_http_request_interval_sec = 60
+        enforce_on_key_name                  = "x-api-key"
+        enforce_on_key_configs               = [{ enforce_on_key_type = "REGION_CODE" }]
+      }
+    }
+  }
+
+  expect_failures = [var.adaptive_protection_auto_deploy]
+}
+
+run "rule_with_null_action" {
+  command = plan
+
+  variables {
+    rules = {
+      nothing = { priority = 100, action = null, expression = "true" }
+    }
+  }
+
+  expect_failures = [var.rules]
+}

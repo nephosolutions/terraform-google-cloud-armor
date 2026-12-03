@@ -13,7 +13,7 @@ From the public registry:
 ```hcl
 module "cloud_armor" {
   source  = "nephosolutions/cloud-armor/google"
-  version = "0.1.0" # x-release-please-version
+  version = "1.0.0" # x-release-please-version
 
   project_id = "my-project"
   name       = "backend-policy"
@@ -39,7 +39,7 @@ From the NephoSolutions private registry on HCP Terraform, which needs a token (
 ```hcl
 module "cloud_armor" {
   source  = "app.terraform.io/nephosolutions/cloud-armor/google"
-  version = "0.1.0" # x-release-please-version
+  version = "1.0.0" # x-release-please-version
 
   # ...
 }
@@ -136,6 +136,10 @@ replaced is deleted before it is created again. The price is that the rule set i
   traffic falls through to lower-priority rules or the default rule.
 - Swapping the priorities of two rules takes two applies: the creates run in parallel, and one collides with the other
   rule's old priority. Move one rule to a free priority first.
+- Changing the policy's `name` or `type` replaces the policy and all its rules. Terraform deletes the rules first;
+  deleting a policy that is still attached to a backend service then fails, and the attached policy is left with
+  only its default rule. Detach the policy (or attach a temporary one) before such a change, and attach it again
+  afterwards.
 - Stage large reorderings: add the new rules with `preview = true` at free priorities, check the logs, then remove the
   old rules and turn preview off. For a deny rule, a temporary rule covering the gap keeps traffic blocked.
 
@@ -215,12 +219,12 @@ No modules.
 | <a name="input_layer_7_ddos_defense_rule_visibility"></a> [layer\_7\_ddos\_defense\_rule\_visibility](#input\_layer\_7\_ddos\_defense\_rule\_visibility) | Rule visibility of Adaptive Protection: STANDARD (opaque rules) or PREMIUM (transparent rules). Type CLOUD\_ARMOR only. | `string` | `"STANDARD"` | no |
 | <a name="input_layer_7_ddos_defense_threshold_configs"></a> [layer\_7\_ddos\_defense\_threshold\_configs](#input\_layer\_7\_ddos\_defense\_threshold\_configs) | Custom thresholds for Adaptive Protection detection and auto-deploy. Requires layer\_7\_ddos\_defense\_enable. | <pre>list(object({<br/>    name                                    = string<br/>    auto_deploy_confidence_threshold        = optional(number)<br/>    auto_deploy_expiration_sec              = optional(number)<br/>    auto_deploy_impacted_baseline_threshold = optional(number)<br/>    auto_deploy_load_threshold              = optional(number)<br/>    detection_absolute_qps                  = optional(number)<br/>    detection_load_threshold                = optional(number)<br/>    detection_relative_to_baseline_qps      = optional(number)<br/>    traffic_granularity_configs = optional(list(object({<br/>      type                     = string<br/>      value                    = optional(string)<br/>      enable_each_unique_value = optional(bool)<br/>    })), [])<br/>  }))</pre> | `[]` | no |
 | <a name="input_log_level"></a> [log\_level](#input\_log\_level) | Log level of the policy: NORMAL or VERBOSE. Type CLOUD\_ARMOR only. | `string` | `"NORMAL"` | no |
-| <a name="input_name"></a> [name](#input\_name) | Name of the security policy. | `string` | n/a | yes |
+| <a name="input_name"></a> [name](#input\_name) | Name of the security policy. Changing it replaces the policy and all its rules; detach the policy from its backend services first (see "Changing rules safely" in the README). | `string` | n/a | yes |
 | <a name="input_project_id"></a> [project\_id](#input\_project\_id) | ID of the project the security policy belongs to. | `string` | n/a | yes |
 | <a name="input_recaptcha_redirect_site_key"></a> [recaptcha\_redirect\_site\_key](#input\_recaptcha\_redirect\_site\_key) | reCAPTCHA site key for rules that redirect with type GOOGLE\_RECAPTCHA. | `string` | `null` | no |
 | <a name="input_request_body_inspection_size"></a> [request\_body\_inspection\_size](#input\_request\_body\_inspection\_size) | Maximum request body size the preconfigured WAF rules inspect: 8KB (the API's default), 16KB, 32KB, 48KB or 64KB (case-insensitive). Other values than 8KB need type CLOUD\_ARMOR. | `string` | `"8KB"` | no |
 | <a name="input_rules"></a> [rules](#input\_rules) | Rules of the policy, keyed by rule name: the key is part of the address `google_compute_security_policy_rule.rule["<name>"]`.<br/>Each rule has a unique `priority` (0 to 2147483646, lower is evaluated first), an `action` (allow, deny(403\|404\|502),<br/>redirect, rate\_based\_ban or throttle) and exactly one kind: `src_ip_ranges`, `preconfigured_waf`,<br/>`threat_intelligence` or `expression` (CEL). `rate_limit` is required for rate\_based\_ban and throttle, `redirect`<br/>for redirect. `preconfigured_waf`, `waf_exclusions`, `redirect`, `rate_limit.exceed_redirect_options`,<br/>`header_action` and `recaptcha` need type CLOUD\_ARMOR. See the README for an example per kind. | <pre>map(object({<br/>    priority    = number<br/>    action      = string<br/>    description = optional(string)<br/>    preview     = optional(bool, false)<br/><br/>    # Exactly one kind.<br/>    src_ip_ranges = optional(list(string))<br/>    preconfigured_waf = optional(object({<br/>      rule_set         = string<br/>      sensitivity      = optional(number, 4)<br/>      opt_in_rule_ids  = optional(list(string), [])<br/>      opt_out_rule_ids = optional(list(string), [])<br/>    }))<br/>    threat_intelligence = optional(object({<br/>      feed       = string<br/>      exclude_ip = optional(list(string), [])<br/>    }))<br/>    expression = optional(string)<br/><br/>    header_action = optional(list(object({<br/>      name  = string<br/>      value = string<br/>    })), [])<br/><br/>    rate_limit = optional(object({<br/>      exceed_action                        = string<br/>      rate_limit_http_request_count        = number<br/>      rate_limit_http_request_interval_sec = number<br/>      ban_duration_sec                     = optional(number)<br/>      ban_http_request_count               = optional(number)<br/>      ban_http_request_interval_sec        = optional(number)<br/>      enforce_on_key                       = optional(string)<br/>      enforce_on_key_name                  = optional(string)<br/>      enforce_on_key_configs = optional(list(object({<br/>        enforce_on_key_type = string<br/>        enforce_on_key_name = optional(string)<br/>      })), [])<br/>      exceed_redirect_options = optional(object({<br/>        type   = string<br/>        target = optional(string)<br/>      }))<br/>    }))<br/><br/>    recaptcha = optional(object({<br/>      action_token_site_keys  = optional(list(string), [])<br/>      session_token_site_keys = optional(list(string), [])<br/>    }))<br/><br/>    redirect = optional(object({<br/>      type   = string<br/>      target = optional(string)<br/>    }))<br/><br/>    waf_exclusions = optional(list(object({<br/>      target_rule_set = string<br/>      target_rule_ids = optional(list(string), [])<br/>      request_cookie = optional(list(object({<br/>        operator = string<br/>        value    = optional(string)<br/>      })), [])<br/>      request_header = optional(list(object({<br/>        operator = string<br/>        value    = optional(string)<br/>      })), [])<br/>      request_query_param = optional(list(object({<br/>        operator = string<br/>        value    = optional(string)<br/>      })), [])<br/>      request_uri = optional(list(object({<br/>        operator = string<br/>        value    = optional(string)<br/>      })), [])<br/>    })), [])<br/>  }))</pre> | `{}` | no |
-| <a name="input_type"></a> [type](#input\_type) | Type of the security policy: CLOUD\_ARMOR (backend services), CLOUD\_ARMOR\_EDGE (edge, e.g. Cloud CDN and Cloud Storage backends) or CLOUD\_ARMOR\_INTERNAL\_SERVICE. Changing it replaces the policy. | `string` | `"CLOUD_ARMOR"` | no |
+| <a name="input_type"></a> [type](#input\_type) | Type of the security policy: CLOUD\_ARMOR (backend services), CLOUD\_ARMOR\_EDGE (edge, e.g. Cloud CDN and Cloud Storage backends) or CLOUD\_ARMOR\_INTERNAL\_SERVICE. Changing it replaces the policy and all its rules; detach the policy from its backend services first (see "Changing rules safely" in the README). | `string` | `"CLOUD_ARMOR"` | no |
 | <a name="input_user_ip_request_headers"></a> [user\_ip\_request\_headers](#input\_user\_ip\_request\_headers) | Request headers, case-insensitive, to resolve the client's IP address from. Type CLOUD\_ARMOR only. | `list(string)` | `[]` | no |
 
 ## Outputs
