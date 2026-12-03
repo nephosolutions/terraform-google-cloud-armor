@@ -102,8 +102,11 @@ resource "google_compute_security_policy" "policy" {
   lifecycle {
     # Two rules at one priority would fail at apply, after other rules were already changed.
     precondition {
-      condition     = length(local.duplicate_priorities) == 0
-      error_message = "Each rule needs its own priority, including the adaptive-protection-auto-deploy rule. Shared priorities: ${join("; ", [for priority, names in local.duplicate_priorities : "${priority} (${join(", ", names)})"])}."
+      condition = length(local.duplicate_priorities) == 0
+      error_message = format(
+        "Each rule needs its own priority, including the adaptive-protection-auto-deploy rule. Shared priorities: %s.",
+        join("; ", [for priority, names in local.duplicate_priorities : format("%s (%s)", priority, join(", ", names))]),
+      )
     }
   }
 }

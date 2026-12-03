@@ -33,18 +33,35 @@ locals {
   preconfigured_waf_expressions = {
     for name, rule in var.rules : name => (
       length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0
-      ? "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': 0, 'opt_in_rule_ids': ['${join("','", rule["preconfigured_waf"]["opt_in_rule_ids"])}']})"
+      ? format(
+        "evaluatePreconfiguredWaf('%s', {'sensitivity': 0, 'opt_in_rule_ids': [%s]})",
+        rule["preconfigured_waf"]["rule_set"],
+        join(",", formatlist("'%s'", rule["preconfigured_waf"]["opt_in_rule_ids"])),
+      )
       : length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0
-      ? "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': ${rule["preconfigured_waf"]["sensitivity"]}, 'opt_out_rule_ids': ['${join("','", rule["preconfigured_waf"]["opt_out_rule_ids"])}']})"
-      : "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': ${rule["preconfigured_waf"]["sensitivity"]}})"
+      ? format(
+        "evaluatePreconfiguredWaf('%s', {'sensitivity': %d, 'opt_out_rule_ids': [%s]})",
+        rule["preconfigured_waf"]["rule_set"],
+        rule["preconfigured_waf"]["sensitivity"],
+        join(",", formatlist("'%s'", rule["preconfigured_waf"]["opt_out_rule_ids"])),
+      )
+      : format(
+        "evaluatePreconfiguredWaf('%s', {'sensitivity': %d})",
+        rule["preconfigured_waf"]["rule_set"],
+        rule["preconfigured_waf"]["sensitivity"],
+      )
     ) if rule["preconfigured_waf"] != null
   }
 
   threat_intelligence_expressions = {
     for name, rule in var.rules : name => (
       length(rule["threat_intelligence"]["exclude_ip"]) > 0
-      ? "evaluateThreatIntelligence('${rule["threat_intelligence"]["feed"]}', ['${join("', '", rule["threat_intelligence"]["exclude_ip"])}'])"
-      : "evaluateThreatIntelligence('${rule["threat_intelligence"]["feed"]}')"
+      ? format(
+        "evaluateThreatIntelligence('%s', [%s])",
+        rule["threat_intelligence"]["feed"],
+        join(", ", formatlist("'%s'", rule["threat_intelligence"]["exclude_ip"])),
+      )
+      : format("evaluateThreatIntelligence('%s')", rule["threat_intelligence"]["feed"])
     ) if rule["threat_intelligence"] != null
   }
 
