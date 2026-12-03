@@ -373,17 +373,17 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if length([for kind in [rule.src_ip_ranges, rule.preconfigured_waf, rule.threat_intelligence, rule.expression] : kind if kind != null]) != 1
+      if length([for kind in [rule["src_ip_ranges"], rule["preconfigured_waf"], rule["threat_intelligence"], rule["expression"]] : kind if kind != null]) != 1
     ]) == 0
     error_message = "Each rule needs exactly one of src_ip_ranges, preconfigured_waf, threat_intelligence or expression. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if length([for kind in [rule.src_ip_ranges, rule.preconfigured_waf, rule.threat_intelligence, rule.expression] : kind if kind != null]) != 1
+      if length([for kind in [rule["src_ip_ranges"], rule["preconfigured_waf"], rule["threat_intelligence"], rule["expression"]] : kind if kind != null]) != 1
     ])}."
   }
 
   validation {
-    condition     = length([for name, rule in var.rules : name if rule.src_ip_ranges == null ? false : length(rule.src_ip_ranges) < 1 || length(rule.src_ip_ranges) > 10]) == 0
-    error_message = "src_ip_ranges takes 1 to 10 ranges per rule. Rules: ${join(", ", [for name, rule in var.rules : name if rule.src_ip_ranges == null ? false : length(rule.src_ip_ranges) < 1 || length(rule.src_ip_ranges) > 10])}."
+    condition     = length([for name, rule in var.rules : name if rule["src_ip_ranges"] == null ? false : length(rule["src_ip_ranges"]) < 1 || length(rule["src_ip_ranges"]) > 10]) == 0
+    error_message = "src_ip_ranges takes 1 to 10 ranges per rule. Rules: ${join(", ", [for name, rule in var.rules : name if rule["src_ip_ranges"] == null ? false : length(rule["src_ip_ranges"]) < 1 || length(rule["src_ip_ranges"]) > 10])}."
   }
 
   validation {
@@ -394,47 +394,47 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.priority == null ? true : rule.priority < 0 || rule.priority >= 2147483647 || floor(rule.priority) != rule.priority
+      if rule["priority"] == null ? true : rule["priority"] < 0 || rule["priority"] >= 2147483647 || floor(rule["priority"]) != rule["priority"]
     ]) == 0
     error_message = "Rule priorities must be whole numbers between 0 and 2147483646; 2147483647 is the default rule's (default_rule_action). Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.priority == null ? true : rule.priority < 0 || rule.priority >= 2147483647 || floor(rule.priority) != rule.priority
+      if rule["priority"] == null ? true : rule["priority"] < 0 || rule["priority"] >= 2147483647 || floor(rule["priority"]) != rule["priority"]
     ])}."
   }
 
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if !can(regex("^(allow|deny\\((403|404|502)\\)|redirect|rate_based_ban|throttle)$", rule.action))
+      if !can(regex("^(allow|deny\\((403|404|502)\\)|redirect|rate_based_ban|throttle)$", rule["action"]))
     ]) == 0
     error_message = "Rule actions must be one of allow, deny(403), deny(404), deny(502), redirect, rate_based_ban or throttle. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if !can(regex("^(allow|deny\\((403|404|502)\\)|redirect|rate_based_ban|throttle)$", rule.action))
+      if !can(regex("^(allow|deny\\((403|404|502)\\)|redirect|rate_based_ban|throttle)$", rule["action"]))
     ])}."
   }
 
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if contains(["rate_based_ban", "throttle"], rule.action) != (rule.rate_limit != null) || (rule.action == "redirect") != (rule.redirect != null)
+      if contains(["rate_based_ban", "throttle"], rule["action"]) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
     ]) == 0
     error_message = "A rule needs rate_limit exactly when its action is rate_based_ban or throttle, and redirect exactly when its action is redirect. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if contains(["rate_based_ban", "throttle"], rule.action) != (rule.rate_limit != null) || (rule.action == "redirect") != (rule.redirect != null)
+      if contains(["rate_based_ban", "throttle"], rule["action"]) != (rule["rate_limit"] != null) || (rule["action"] == "redirect") != (rule["redirect"] != null)
     ])}."
   }
 
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.redirect == null ? false : !(
-        rule.redirect.type == "EXTERNAL_302" ? rule.redirect.target != null : rule.redirect.type == "GOOGLE_RECAPTCHA" && rule.redirect.target == null
+      if rule["redirect"] == null ? false : !(
+        rule["redirect"]["type"] == "EXTERNAL_302" ? rule["redirect"]["target"] != null : rule["redirect"]["type"] == "GOOGLE_RECAPTCHA" && rule["redirect"]["target"] == null
       )
     ]) == 0
     error_message = "redirect.type must be EXTERNAL_302 (with a target) or GOOGLE_RECAPTCHA (without one). Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.redirect == null ? false : !(
-        rule.redirect.type == "EXTERNAL_302" ? rule.redirect.target != null : rule.redirect.type == "GOOGLE_RECAPTCHA" && rule.redirect.target == null
+      if rule["redirect"] == null ? false : !(
+        rule["redirect"]["type"] == "EXTERNAL_302" ? rule["redirect"]["target"] != null : rule["redirect"]["type"] == "GOOGLE_RECAPTCHA" && rule["redirect"]["target"] == null
       )
     ])}."
   }
@@ -442,25 +442,25 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : (
-        !can(regex("^(deny\\((403|404|429|502)\\)|redirect)$", rule.rate_limit.exceed_action)) ||
-        (rule.rate_limit.exceed_action == "redirect") != (rule.rate_limit.exceed_redirect_options != null) ||
-        (rule.rate_limit.exceed_redirect_options == null ? false : !(
-          rule.rate_limit.exceed_redirect_options.type == "EXTERNAL_302"
-          ? rule.rate_limit.exceed_redirect_options.target != null
-          : rule.rate_limit.exceed_redirect_options.type == "GOOGLE_RECAPTCHA" && rule.rate_limit.exceed_redirect_options.target == null
+      if rule["rate_limit"] == null ? false : (
+        !can(regex("^(deny\\((403|404|429|502)\\)|redirect)$", rule["rate_limit"]["exceed_action"])) ||
+        (rule["rate_limit"]["exceed_action"] == "redirect") != (rule["rate_limit"]["exceed_redirect_options"] != null) ||
+        (rule["rate_limit"]["exceed_redirect_options"] == null ? false : !(
+          rule["rate_limit"]["exceed_redirect_options"]["type"] == "EXTERNAL_302"
+          ? rule["rate_limit"]["exceed_redirect_options"]["target"] != null
+          : rule["rate_limit"]["exceed_redirect_options"]["type"] == "GOOGLE_RECAPTCHA" && rule["rate_limit"]["exceed_redirect_options"]["target"] == null
         ))
       )
     ]) == 0
     error_message = "rate_limit.exceed_action must be deny(403), deny(404), deny(429), deny(502) or redirect; exceed_redirect_options is required exactly when it is redirect, with type EXTERNAL_302 (with a target) or GOOGLE_RECAPTCHA (without one). Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : (
-        !can(regex("^(deny\\((403|404|429|502)\\)|redirect)$", rule.rate_limit.exceed_action)) ||
-        (rule.rate_limit.exceed_action == "redirect") != (rule.rate_limit.exceed_redirect_options != null) ||
-        (rule.rate_limit.exceed_redirect_options == null ? false : !(
-          rule.rate_limit.exceed_redirect_options.type == "EXTERNAL_302"
-          ? rule.rate_limit.exceed_redirect_options.target != null
-          : rule.rate_limit.exceed_redirect_options.type == "GOOGLE_RECAPTCHA" && rule.rate_limit.exceed_redirect_options.target == null
+      if rule["rate_limit"] == null ? false : (
+        !can(regex("^(deny\\((403|404|429|502)\\)|redirect)$", rule["rate_limit"]["exceed_action"])) ||
+        (rule["rate_limit"]["exceed_action"] == "redirect") != (rule["rate_limit"]["exceed_redirect_options"] != null) ||
+        (rule["rate_limit"]["exceed_redirect_options"] == null ? false : !(
+          rule["rate_limit"]["exceed_redirect_options"]["type"] == "EXTERNAL_302"
+          ? rule["rate_limit"]["exceed_redirect_options"]["target"] != null
+          : rule["rate_limit"]["exceed_redirect_options"]["type"] == "GOOGLE_RECAPTCHA" && rule["rate_limit"]["exceed_redirect_options"]["target"] == null
         ))
       )
     ])}."
@@ -469,29 +469,29 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : rule.rate_limit.enforce_on_key != null && length(rule.rate_limit.enforce_on_key_configs) > 0
+      if rule["rate_limit"] == null ? false : rule["rate_limit"]["enforce_on_key"] != null && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
     ]) == 0
     error_message = "rate_limit takes enforce_on_key or enforce_on_key_configs, not both. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : rule.rate_limit.enforce_on_key != null && length(rule.rate_limit.enforce_on_key_configs) > 0
+      if rule["rate_limit"] == null ? false : rule["rate_limit"]["enforce_on_key"] != null && length(rule["rate_limit"]["enforce_on_key_configs"]) > 0
     ])}."
   }
 
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : (
-        (rule.action == "rate_based_ban") != (rule.rate_limit.ban_duration_sec != null) ||
-        (rule.rate_limit.ban_http_request_count == null) != (rule.rate_limit.ban_http_request_interval_sec == null) ||
-        (rule.action != "rate_based_ban" && rule.rate_limit.ban_http_request_count != null)
+      if rule["rate_limit"] == null ? false : (
+        (rule["action"] == "rate_based_ban") != (rule["rate_limit"]["ban_duration_sec"] != null) ||
+        (rule["rate_limit"]["ban_http_request_count"] == null) != (rule["rate_limit"]["ban_http_request_interval_sec"] == null) ||
+        (rule["action"] != "rate_based_ban" && rule["rate_limit"]["ban_http_request_count"] != null)
       )
     ]) == 0
     error_message = "rate_limit.ban_duration_sec is required exactly for rate_based_ban; ban_http_request_count and ban_http_request_interval_sec go together and only with rate_based_ban. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.rate_limit == null ? false : (
-        (rule.action == "rate_based_ban") != (rule.rate_limit.ban_duration_sec != null) ||
-        (rule.rate_limit.ban_http_request_count == null) != (rule.rate_limit.ban_http_request_interval_sec == null) ||
-        (rule.action != "rate_based_ban" && rule.rate_limit.ban_http_request_count != null)
+      if rule["rate_limit"] == null ? false : (
+        (rule["action"] == "rate_based_ban") != (rule["rate_limit"]["ban_duration_sec"] != null) ||
+        (rule["rate_limit"]["ban_http_request_count"] == null) != (rule["rate_limit"]["ban_http_request_interval_sec"] == null) ||
+        (rule["action"] != "rate_based_ban" && rule["rate_limit"]["ban_http_request_count"] != null)
       )
     ])}."
   }
@@ -499,16 +499,16 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.preconfigured_waf == null ? false : (
-        rule.preconfigured_waf.sensitivity < 0 || rule.preconfigured_waf.sensitivity > 4 ||
-        (length(rule.preconfigured_waf.opt_in_rule_ids) > 0 && length(rule.preconfigured_waf.opt_out_rule_ids) > 0)
+      if rule["preconfigured_waf"] == null ? false : (
+        rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
+        (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ]) == 0
     error_message = "preconfigured_waf.sensitivity must be between 0 and 4, and a rule takes opt_in_rule_ids or opt_out_rule_ids, not both. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.preconfigured_waf == null ? false : (
-        rule.preconfigured_waf.sensitivity < 0 || rule.preconfigured_waf.sensitivity > 4 ||
-        (length(rule.preconfigured_waf.opt_in_rule_ids) > 0 && length(rule.preconfigured_waf.opt_out_rule_ids) > 0)
+      if rule["preconfigured_waf"] == null ? false : (
+        rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
+        (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ])}."
   }
@@ -516,22 +516,22 @@ variable "rules" {
   validation {
     condition = length([
       for name, rule in var.rules : name
-      if rule.src_ip_ranges != null && (rule.recaptcha != null || length(rule.waf_exclusions) > 0)
+      if rule["src_ip_ranges"] != null && (rule["recaptcha"] != null || length(rule["waf_exclusions"]) > 0)
     ]) == 0
     error_message = "recaptcha and waf_exclusions need an expression-based rule (preconfigured_waf, threat_intelligence or expression), not src_ip_ranges. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.src_ip_ranges != null && (rule.recaptcha != null || length(rule.waf_exclusions) > 0)
+      if rule["src_ip_ranges"] != null && (rule["recaptcha"] != null || length(rule["waf_exclusions"]) > 0)
     ])}."
   }
 
   validation {
     condition = var.type == "CLOUD_ARMOR" || length([
       for name, rule in var.rules : name
-      if rule.preconfigured_waf != null || length(rule.waf_exclusions) > 0 || rule.redirect != null || length(rule.header_action) > 0 || rule.recaptcha != null || try(rule.rate_limit.exceed_redirect_options, null) != null
+      if rule["preconfigured_waf"] != null || length(rule["waf_exclusions"]) > 0 || rule["redirect"] != null || length(rule["header_action"]) > 0 || rule["recaptcha"] != null || try(rule["rate_limit"]["exceed_redirect_options"], null) != null
     ]) == 0
     error_message = "preconfigured_waf, waf_exclusions, redirect, rate_limit.exceed_redirect_options, header_action and recaptcha are only supported in policies of type CLOUD_ARMOR. Rules: ${join(", ", [
       for name, rule in var.rules : name
-      if rule.preconfigured_waf != null || length(rule.waf_exclusions) > 0 || rule.redirect != null || length(rule.header_action) > 0 || rule.recaptcha != null || try(rule.rate_limit.exceed_redirect_options, null) != null
+      if rule["preconfigured_waf"] != null || length(rule["waf_exclusions"]) > 0 || rule["redirect"] != null || length(rule["header_action"]) > 0 || rule["recaptcha"] != null || try(rule["rate_limit"]["exceed_redirect_options"], null) != null
     ])}."
   }
 }

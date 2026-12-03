@@ -29,7 +29,7 @@
 
 locals {
   # Rule names grouped by priority, for the uniqueness precondition of the policy.
-  rule_names_by_priority = { for name, rule in local.rules : tostring(rule.priority) => name... }
+  rule_names_by_priority = { for name, rule in local.rules : tostring(rule["priority"]) => name... }
   duplicate_priorities   = { for priority, names in local.rule_names_by_priority : priority => names if length(names) > 1 }
 }
 

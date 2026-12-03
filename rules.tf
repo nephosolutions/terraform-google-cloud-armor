@@ -32,24 +32,24 @@ locals {
   # Opt-in rule IDs force sensitivity 0, as in Google's pre_configured_rules_expr.
   preconfigured_waf_expressions = {
     for name, rule in var.rules : name => (
-      length(rule.preconfigured_waf.opt_in_rule_ids) > 0
-      ? "evaluatePreconfiguredWaf('${rule.preconfigured_waf.rule_set}', {'sensitivity': 0, 'opt_in_rule_ids': ['${join("','", rule.preconfigured_waf.opt_in_rule_ids)}']})"
-      : length(rule.preconfigured_waf.opt_out_rule_ids) > 0
-      ? "evaluatePreconfiguredWaf('${rule.preconfigured_waf.rule_set}', {'sensitivity': ${rule.preconfigured_waf.sensitivity}, 'opt_out_rule_ids': ['${join("','", rule.preconfigured_waf.opt_out_rule_ids)}']})"
-      : "evaluatePreconfiguredWaf('${rule.preconfigured_waf.rule_set}', {'sensitivity': ${rule.preconfigured_waf.sensitivity}})"
-    ) if rule.preconfigured_waf != null
+      length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0
+      ? "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': 0, 'opt_in_rule_ids': ['${join("','", rule["preconfigured_waf"]["opt_in_rule_ids"])}']})"
+      : length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0
+      ? "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': ${rule["preconfigured_waf"]["sensitivity"]}, 'opt_out_rule_ids': ['${join("','", rule["preconfigured_waf"]["opt_out_rule_ids"])}']})"
+      : "evaluatePreconfiguredWaf('${rule["preconfigured_waf"]["rule_set"]}', {'sensitivity': ${rule["preconfigured_waf"]["sensitivity"]}})"
+    ) if rule["preconfigured_waf"] != null
   }
 
   threat_intelligence_expressions = {
     for name, rule in var.rules : name => (
-      length(rule.threat_intelligence.exclude_ip) > 0
-      ? "evaluateThreatIntelligence('${rule.threat_intelligence.feed}', ['${join("', '", rule.threat_intelligence.exclude_ip)}'])"
-      : "evaluateThreatIntelligence('${rule.threat_intelligence.feed}')"
-    ) if rule.threat_intelligence != null
+      length(rule["threat_intelligence"]["exclude_ip"]) > 0
+      ? "evaluateThreatIntelligence('${rule["threat_intelligence"]["feed"]}', ['${join("', '", rule["threat_intelligence"]["exclude_ip"])}'])"
+      : "evaluateThreatIntelligence('${rule["threat_intelligence"]["feed"]}')"
+    ) if rule["threat_intelligence"] != null
   }
 
   expressions = merge(
-    { for name, rule in var.rules : name => rule.expression if rule.expression != null },
+    { for name, rule in var.rules : name => rule["expression"] if rule["expression"] != null },
     local.preconfigured_waf_expressions,
     local.threat_intelligence_expressions,
   )
@@ -58,17 +58,17 @@ locals {
   rules = merge(
     {
       for name, rule in var.rules : name => {
-        action         = rule.action
-        description    = rule.description
+        action         = rule["action"]
+        description    = rule["description"]
         expression     = lookup(local.expressions, name, null)
-        header_action  = rule.header_action
-        preview        = rule.preview
-        priority       = rule.priority
-        rate_limit     = rule.rate_limit
-        recaptcha      = rule.recaptcha
-        redirect       = rule.redirect
-        src_ip_ranges  = rule.src_ip_ranges
-        waf_exclusions = rule.waf_exclusions
+        header_action  = rule["header_action"]
+        preview        = rule["preview"]
+        priority       = rule["priority"]
+        rate_limit     = rule["rate_limit"]
+        recaptcha      = rule["recaptcha"]
+        redirect       = rule["redirect"]
+        src_ip_ranges  = rule["src_ip_ranges"]
+        waf_exclusions = rule["waf_exclusions"]
       }
     },
     var.adaptive_protection_auto_deploy.enable ? {
