@@ -342,3 +342,47 @@ run "fractional_priority" {
 
   expect_failures = [var.rules]
 }
+
+run "fractional_sensitivity" {
+  command = plan
+
+  variables {
+    rules = {
+      sqli = { priority = 100, action = "deny(403)", preconfigured_waf = { rule_set = "sqli-v33-stable", sensitivity = 2.5 } }
+    }
+  }
+
+  expect_failures = [var.rules]
+}
+
+run "auto_deploy_fractional_priority" {
+  command = plan
+
+  variables {
+    layer_7_ddos_defense_enable     = true
+    adaptive_protection_auto_deploy = { enable = true, priority = 100.5, action = "deny(403)" }
+  }
+
+  expect_failures = [var.adaptive_protection_auto_deploy]
+}
+
+run "auto_deploy_exceed_redirect_without_target" {
+  command = plan
+
+  variables {
+    layer_7_ddos_defense_enable = true
+    adaptive_protection_auto_deploy = {
+      enable   = true
+      priority = 100
+      action   = "throttle"
+      rate_limit = {
+        exceed_action                        = "redirect"
+        rate_limit_http_request_count        = 100
+        rate_limit_http_request_interval_sec = 60
+        exceed_redirect_options              = { type = "EXTERNAL_302" }
+      }
+    }
+  }
+
+  expect_failures = [var.adaptive_protection_auto_deploy]
+}

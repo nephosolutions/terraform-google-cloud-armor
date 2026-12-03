@@ -60,10 +60,11 @@ variable "adaptive_protection_auto_deploy" {
   validation {
     condition = !var.adaptive_protection_auto_deploy.enable || (
       var.adaptive_protection_auto_deploy.priority == null ? false : (
-        var.adaptive_protection_auto_deploy.priority >= 0 && var.adaptive_protection_auto_deploy.priority < 2147483647
+        var.adaptive_protection_auto_deploy.priority >= 0 && var.adaptive_protection_auto_deploy.priority < 2147483647 &&
+        floor(var.adaptive_protection_auto_deploy.priority) == var.adaptive_protection_auto_deploy.priority
       )
     )
-    error_message = "adaptive_protection_auto_deploy.priority is required when enable is true and must be between 0 and 2147483646 (2147483647 is the default rule's)."
+    error_message = "adaptive_protection_auto_deploy.priority is required when enable is true and must be a whole number between 0 and 2147483646 (2147483647 is the default rule's)."
   }
 
   validation {
@@ -101,12 +102,17 @@ variable "adaptive_protection_auto_deploy" {
     condition = var.adaptive_protection_auto_deploy.rate_limit == null ? true : (
       can(regex("^(deny\\((403|404|429|502)\\)|redirect)$", var.adaptive_protection_auto_deploy.rate_limit.exceed_action)) &&
       (var.adaptive_protection_auto_deploy.rate_limit.exceed_action == "redirect") == (var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options != null) &&
+      (var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options == null ? true : (
+        var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.type == "EXTERNAL_302"
+        ? var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.target != null
+        : var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.type == "GOOGLE_RECAPTCHA" && var.adaptive_protection_auto_deploy.rate_limit.exceed_redirect_options.target == null
+      )) &&
       !(var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key != null && length(var.adaptive_protection_auto_deploy.rate_limit.enforce_on_key_configs) > 0) &&
       (var.adaptive_protection_auto_deploy.action == "rate_based_ban") == (var.adaptive_protection_auto_deploy.rate_limit.ban_duration_sec != null) &&
       (var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_count == null) == (var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_interval_sec == null) &&
       (var.adaptive_protection_auto_deploy.action == "rate_based_ban" || var.adaptive_protection_auto_deploy.rate_limit.ban_http_request_count == null)
     )
-    error_message = "adaptive_protection_auto_deploy.rate_limit: exceed_action must be deny(403|404|429|502) or redirect; exceed_redirect_options exactly when exceed_action is redirect; enforce_on_key or enforce_on_key_configs, not both; ban_duration_sec exactly for rate_based_ban; ban_http_request_count and ban_http_request_interval_sec together and only for rate_based_ban."
+    error_message = "adaptive_protection_auto_deploy.rate_limit: exceed_action must be deny(403|404|429|502) or redirect; exceed_redirect_options exactly when exceed_action is redirect, with type EXTERNAL_302 (with a target) or GOOGLE_RECAPTCHA (without one); enforce_on_key or enforce_on_key_configs, not both; ban_duration_sec exactly for rate_based_ban; ban_http_request_count and ban_http_request_interval_sec together and only for rate_based_ban."
   }
 }
 
@@ -501,13 +507,15 @@ variable "rules" {
       for name, rule in var.rules : name
       if rule["preconfigured_waf"] == null ? false : (
         rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
+        floor(rule["preconfigured_waf"]["sensitivity"]) != rule["preconfigured_waf"]["sensitivity"] ||
         (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ]) == 0
-    error_message = "preconfigured_waf.sensitivity must be between 0 and 4, and a rule takes opt_in_rule_ids or opt_out_rule_ids, not both. Rules: ${join(", ", [
+    error_message = "preconfigured_waf.sensitivity must be a whole number between 0 and 4, and a rule takes opt_in_rule_ids or opt_out_rule_ids, not both. Rules: ${join(", ", [
       for name, rule in var.rules : name
       if rule["preconfigured_waf"] == null ? false : (
         rule["preconfigured_waf"]["sensitivity"] < 0 || rule["preconfigured_waf"]["sensitivity"] > 4 ||
+        floor(rule["preconfigured_waf"]["sensitivity"]) != rule["preconfigured_waf"]["sensitivity"] ||
         (length(rule["preconfigured_waf"]["opt_in_rule_ids"]) > 0 && length(rule["preconfigured_waf"]["opt_out_rule_ids"]) > 0)
       )
     ])}."
