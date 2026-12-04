@@ -132,8 +132,19 @@ Each rule is its own resource, which keeps large changes within the project's ru
 replaced is deleted before it is created again. The price is that the rule set is incomplete during an apply.
 
 - Changing a rule's kind, action, expression or options updates it in place.
-- Changing a rule's `priority` or name replaces it: between the delete and the create the rule doesn't exist, and
-  traffic falls through to lower-priority rules or the default rule.
+- Changing a rule's `priority` replaces it: between the delete and the create the rule doesn't exist, and traffic
+  falls through to lower-priority rules or the default rule.
+- Rename a rule with a `moved` block, which changes only its address in the state:
+
+  ```hcl
+  moved {
+    from = module.cloud_armor.google_compute_security_policy_rule.rule["allow-office"]
+    to   = module.cloud_armor.google_compute_security_policy_rule.rule["office"]
+  }
+  ```
+
+  Without it, Terraform deletes the old rule and creates the new one in parallel, and the create can fail on the
+  priority the old rule still holds.
 - Swapping the priorities of two rules takes two applies: the creates run in parallel, and one collides with the other
   rule's old priority. Move one rule to a free priority first.
 - Changing the policy's `name` or `type` replaces the policy and all its rules. Terraform deletes the rules first;
