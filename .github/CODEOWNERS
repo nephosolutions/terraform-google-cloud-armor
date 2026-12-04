@@ -1,3 +1,2 @@
 # https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-# Default owners for everything in the repository. Replace with the owning team once it exists.
-* @strebitz
+* @nephosolutions/terraform-google-maintainers
